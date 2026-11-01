@@ -471,9 +471,10 @@ class PipelineTests(unittest.TestCase):
         (folder / 'thumb.avif').write_bytes(b'keep')
         (folder / 'thumbnail.json').write_text('{}')
         created = json.loads((folder / 'metadata.json').read_text())['createdAt']
-        # Studio's song and recording, written into the metadata after the first import
-        lineage = {'song': 'Touch Screen', 'version': 'Minimal Techno', 'cutFrom': 'THE TRIP 43'}
-        (folder / 'metadata.json').write_text(json.dumps({**json.loads((folder / 'metadata.json').read_text()), **lineage}))
+        # Studio's song and version, written into the metadata after the first import; a stale cutFrom is not kept
+        lineage = {'song': 'Touch Screen', 'version': 'Minimal Techno'}
+        (folder / 'metadata.json').write_text(json.dumps({**json.loads((folder / 'metadata.json').read_text()), **lineage,
+                                                          'cutFrom': 'THE TRIP 43'}))
         with patch.object(analyze, 'extract_beats', side_effect=zoned):
             self.cli(folder / 'original.wav', '--force')
         with self.assertRaisesRegex(ValueError, '--replace requires --force'):
@@ -501,6 +502,7 @@ class PipelineTests(unittest.TestCase):
         meta = json.loads((folder / 'metadata.json').read_text())
         self.assertEqual((meta['title'], meta['createdAt']), ('Renamed', created))
         self.assertEqual({k: meta[k] for k in lineage}, lineage)
+        self.assertNotIn('cutFrom', meta)
         self.assertEqual((folder / 'thumb.avif').read_bytes(), b'keep')
         self.assertEqual((folder / 'thumbnail.json').read_text(), '{}')
         self.assertEqual((folder / 'plans/authored.json').read_text(), 'authored')

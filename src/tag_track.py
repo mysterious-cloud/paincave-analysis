@@ -27,7 +27,7 @@ FREEFORM = "----:com.paincave:"
 # doesn't depend on ffmpeg's JPEG encoder staying byte for byte the same
 COVER = f"{FREEFORM}COVER"
 # Every tag Pain Cave writes: absent from `wanted_tags` means removed. ©cmt and ©too (Suno's provenance, the encoder)
-# are analysis's and never touched.
+# are analysis's and never touched. ©alb (once `cutFrom`, dropped 2026-11-01) is no longer written; owned, so it's cleared.
 OWNED = ("\xa9nam", "\xa9ART", "\xa9gen", "tmpo", "\xa9alb", "\xa9day", "covr",
          f"{FREEFORM}HASH", f"{FREEFORM}BPM", f"{FREEFORM}SOURCE", f"{FREEFORM}SOURCE_ID", COVER)
 
@@ -61,8 +61,6 @@ def wanted_tags(track_dir: Path, genre_names: dict[str, str]) -> dict[str, list]
     if meta.get("bpm"):
         tags["tmpo"] = [round(meta["bpm"])]
         tags[f"{FREEFORM}BPM"] = text(f"{meta['bpm']:.2f}")
-    if meta.get("cutFrom"):
-        tags["\xa9alb"] = [meta["cutFrom"]]
     if meta.get("source"):
         tags[f"{FREEFORM}SOURCE"] = text(meta["source"])
     if meta.get("sourceId"):

@@ -64,12 +64,16 @@ class TagTrackTest(unittest.TestCase):
         self.assertEqual(tag_track.audio_identity(self.audio), before)
         self.assertEqual(list(self.dir.glob(".audio.m4a.tagging-*")), [])
 
-    def test_artwork_and_class_album(self):
+    def test_artwork_and_stale_album(self):
         ffmpeg("-f", "lavfi", "-i", "color=c=red:s=64x64", "-frames:v", "1", str(self.dir / "thumb.avif"))
+        # An album once written from cutFrom (dropped 2026-11-01) is cleared, and a leftover cutFrom writes none
+        old = MP4(self.audio)
+        old.tags["\xa9alb"] = ["THE TRIP 43"]
+        old.save()
         self.write_meta({**META, "source": "CLASS", "cutFrom": "THE TRIP 43"})
         tag_track.tag_track(self.dir, GENRES)
         tags = self.tags()
-        self.assertEqual(tags["\xa9alb"], ["THE TRIP 43"])
+        self.assertNotIn("\xa9alb", tags)
         self.assertEqual(tags["covr"][0].imageformat, tags["covr"][0].FORMAT_JPEG)
         self.assertTrue(bytes(tags["covr"][0]).startswith(b"\xff\xd8"))
         red = bytes(tags["covr"][0])

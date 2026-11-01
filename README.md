@@ -72,64 +72,9 @@ uv run python src/reference.py song.wav -o analysis.json
 
 It runs the import path's Beat This! detection and `fit_beat_grid`, so the grid has the same strengths and limits (slow drift is followed, a tempo step is not; see [Beat grid](docs/output-formats.md#beat-grid)). The bars are numbered from the first downbeat, with pickups as bar 0, and meter is assumed 4/4. Refused input exits 1 with `Error: refused <file>: <reason>; nothing written` and writes no file. Fields, units and bar numbering: [docs/reference-format.md](docs/reference-format.md).
 
-## Workout download (research)
+## Class scripts (moved)
 
-Downloads the original audio and the site's captions of a LES MILLS On Demand workout you can play, as research input for Studio's class breakdown. Research content stays on the laptop: it lands in the research workspace's inbox, `../paincave-tracks/research/inbox/` (git-ignored, never exported), where Studio lists it at `paincave-studio.localhost/research`; never in the main library, a commit or an export. Needs Google Chrome and FFmpeg (with ffprobe).
-
-```bash
-bin/download-workout 'https://my.lesmillsondemand.com/workout/THE%20TRIP%20%2343%2040%20min'
-# same as:
-uv run --group workout python src/download_workout.py 'URL'
-```
-
-A dedicated Chrome window opens on its own profile (`~/.paincave-analysis/workout-chrome`). Sign in there on the first run; the login is kept for later runs. Click Play if playback doesn't start. The window closes once the HLS master playlist has been captured, and the download continues in the terminal until it prints `Done`. Don't run two copies on the same profile at once.
-
-| Flag | Default | |
-|------|---------|--|
-| `url` | required | `https://my.lesmillsondemand.com/workout/...`, quoted |
-| `-o, --output` | `../paincave-tracks/research/inbox` | Parent of the workout folders; an existing folder is never overwritten |
-| `--language` | `en` | Caption language; exits 1 if the workout has none in it (captions are never generated) |
-| `--profile` | `~/.paincave-analysis/workout-chrome` | Dedicated Chrome profile; never your everyday one |
-| `--timeout` | `300` | Seconds for sign-in and finding the playlist |
-| `--har` | | Read the playlist from a Chrome HAR export (DevTools → Network, with response bodies, only this workout) instead of opening Chrome |
-
-Each workout folder (`THE_TRIP_43_40_min/`) holds `<name>.m4a` (the original audio stream, not re-encoded), `<name>.en.vtt` / `.srt` / `.txt` (merged captions, original timestamps), `subtitle-segments/` (source WebVTT) and `metadata.json` (source URL, retrieval time, ffprobe output, caption counts; no playback tokens). The audio must match the playlist duration within 2 s and decode without errors. All of it is written to a temporary folder and moved into place only when complete.
-
-It supports the unprotected HLS (Mux) delivery seen so far: DRM-protected or live streams are refused, and site changes may need updates. Keep the profile and any HAR private; both hold session data.
-
-## Class beats (Studio's cut editor)
-
-Every beat and downbeat of a long recording, for Studio's cut editor (paincave `docs/studio.md`, phase 2b): the Beat This! detector as the import runs it (`small0`), over the whole recording, with no grid fit and no tempo bounds, so a class's songs and their tempo changes all come through. The cut editor fits its own grid per song.
-
-```bash
-bin/class-beats THE_TRIP_43.m4a -o class.beats.json   # about 30 s for a 45-minute class on an M1 Max
-```
-
-ffmpeg decodes straight to the detector's 22.05 kHz mono, so a long class stays small in memory. Output: `{ "checkpoint": { "name", "sha256" }, "beats": [...], "downbeats": [...] }`, seconds to the millisecond, written whole or not at all; exit 1 with the reason for anything ffmpeg can't decode.
-
-## Class transcript (subtitles for a class without them)
-
-For Studio's *Make subtitles* (paincave `docs/studio.md`, phase 2b): the coach's voice split out with Demucs `htdemucs_ft` (its vocals model alone, which is the bag's vocals: one-hot weights; in 5-minute chunks, so a 45-minute class never holds four stems in memory at once: about 3 GB in all, not 7), transcribed by whisper.cpp `large-v3` with every token timed by DTW, then cut into caption-sized lines (`lines_of`: at sentence ends, pauses over 0.8 s, a comma past 8 words, at most 14 words or 6 s).
-
-```bash
-bin/class-transcript THE_TRIP_43.m4a -o THE_TRIP_43.whisper.vtt   # 5 min for THE TRIP 43's 44 on an M1 Max (Demucs 2, whisper 3); 6½ for a 45½-minute class
-```
-
-Setup, once: `brew install whisper-cpp` and `ggml-large-v3.bin` in `~/.local/share/whisper/` (or pass `--model`), from Hugging Face `ggerganov/whisper.cpp`. Needs the `reference` group (Demucs).
-
-whisper.cpp's flags were measured on THE TRIP 43 and a 45-minute Apple Fitness class: `-mc 0` (no text carried between 30-second windows: with it, "Attack. The intensity is all." looped over the Apple class's last 30 minutes); no voice activity detection (it leaves token times on its speech-only timeline); `-dtw large.v3` with `-nfa` (whisper's own token times put a segment's first word at the silence before it, "Hey" at 0:00 for 0:16.8; DTW needs flash attention off).
-
-Progress goes to stdout as `PROGRESS {"stage": "voice" | "words", "fraction"}` lines; the VTT starts with a `NOTE` saying how it was made and is written whole or not at all; exit 1 with the reason (no model, not audio, whisper failed). Against THE TRIP 43's real subtitles: 99% of the coach's 591 lines heard, 92% of their words, lines as long as theirs (median 1.7 s, 4 words); 38 of 548 lines aren't in them (lyrics, and calls the subtitles leave out). Singing lands in the vocals stem, so songs with more of it bring more lyrics through.
-
-## Separate coach (a class split into music and coach)
-
-For Studio's class breakdown (paincave `docs/studio.md`, phase 2b): a whole class recording split into two files, the music and the coach. Demucs `htdemucs_ft`'s stereo vocals (its vocals model, in 5-minute chunks) count as the coach only inside the given spans (where the coach talks, padded and joined by Studio), with 100 ms fades; the coach file is silent everywhere else, and the music file is the recording minus the coach, so `music + coach` is the recording to 16 bits (sample for sample for a 16-bit recording). Singing under a span goes with the coach (the vocals stem holds both).
-
-```bash
-bin/separate-coach THE_TRIP_43.m4a --spans spans.json -o THE_TRIP_43.music.flac -c THE_TRIP_43.coach.flac   # spans: [[start, end], …] in seconds
-```
-
-ffmpeg decodes the recording (any format it reads, `.m4a` included) at its own rate and channels, mono or stereo, and the vocals are resampled back to that rate; both files keep it, as 16-bit FLAC, both written before either replaces anything, so a failure leaves neither half-done. The recording is streamed a block at a time; only the vocals are held whole. On a synthetic 45-minute stereo 48 kHz file on an M1 Max: 2½ min, peak 4.3 GB, all of it in the Demucs pass (10 minutes: 37 s, 2.4 GB). Progress as `PROGRESS {"stage": "voice", "fraction"}` lines; exit 1 with one `Error: <reason>` line on stderr (bad spans, not audio, an output over the input, ffmpeg failed). Needs the `reference` group (Demucs).
+The third-party class tools (`download-workout`, `class-beats`, `class-transcript`, `separate-coach`) moved to [`../paincave-learning/analysis/`](../paincave-learning/analysis/README.md) on 2026-11-01, with the same arguments and outputs. Its `src/stems.py` is a copy of the vocals-only part of this one (`separate_vocals` went with it); its beat detector is pinned to the same `small0` checkpoint as `src/models.py`.
 
 ## Tag track (audio.m4a tags)
 

@@ -481,7 +481,7 @@ def import_song(
                     retained_source),
                 "updatedAt": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
                 # Set in Studio, never by analysis: a reimport keeps them
-                **{k: existing_meta[k] for k in ("song", "version", "cutFrom") if k in existing_meta},
+                **{k: existing_meta[k] for k in ("song", "version") if k in existing_meta},
             }
             validate_json(metadata, "metadata")
             write_json(stage / "metadata.json", metadata)

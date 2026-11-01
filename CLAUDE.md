@@ -6,6 +6,8 @@ Ecosystem rules and philosophy: [../paincave/CLAUDE.md](../paincave/CLAUDE.md). 
 
 ## Rules
 
+- **Class scripts live in paincave-learning.** `download-workout`, `class-beats`, `class-transcript` and `separate-coach` moved to `../paincave-learning/analysis/` (2026-11-01); don't add third-party class tooling here. Keep `CHECKPOINT` in `src/models.py` and in paincave-learning's `analysis/src/beat_detector.py` in step.
+
 - **Deterministic output.** The same input file and flags must produce identical `analysis.pcav`, `plan_workzones.json` and hash. No randomness, no wall-clock values outside `metadata.json` `updatedAt`.
 - **Schema-validated metadata.** `metadata.json` must validate against `../paincave/shared/schemas/metadata.schema.json`. Change the schema in the paincave repo first, then the writer here. Never add fields the schema lacks (`additionalProperties: false`).
 - **Don't change the hash casually.** The hash is the track directory name and DB key. Any change to `src/content_hash.py` re-keys every track. Get the user's sign-off first.
